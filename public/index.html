@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Movement Aggregator</title>
+<style>
+  :root { --bg:#0b0d10; --panel:#14171c; --panel2:#0f1216; --line:#232830; --text:#e7e9ec; --mute:#8a929c; --acc:#f5c542; --ok:#4ade80; --err:#f87171; --warn:#fbbf24; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 22px; border-bottom:1px solid var(--line); }
+  header b { font-size:17px; letter-spacing:.02em; } header b span { color:var(--acc); }
+  main { max-width:620px; margin:24px auto 60px; padding:0 16px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px; }
+  .card + .card { margin-top:14px; }
+  label { display:block; font-size:12px; color:var(--mute); margin:0 0 6px; text-transform:uppercase; letter-spacing:.06em; }
+  .box { background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  input, button { font:inherit; color:var(--text); background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  input:focus { outline:1px solid var(--acc); }
+  .amt { flex:1; font-size:24px; border:none; background:transparent; padding:4px 0; min-width:0; }
+  .amt:focus { outline:none; }
+  button { cursor:pointer; background:#1b2027; } button:hover { border-color:#3a414b; }
+  .tokbtn { display:flex; align-items:center; gap:8px; white-space:nowrap; font-weight:600; border-radius:99px; padding:8px 14px; }
+  .tokbtn small { color:var(--mute); font-weight:400; }
+  .flipwrap { display:flex; justify-content:center; margin:-6px 0; position:relative; z-index:1; }
+  .flip { border-radius:10px; padding:6px 10px; background:var(--panel); }
+  button.primary { width:100%; margin-top:14px; background:var(--acc); color:#151515; font-weight:600; border:none; padding:13px; border-radius:12px; }
+  button.primary:disabled { opacity:.45; cursor:not-allowed; }
+  button.secondary { width:100%; margin-top:8px; padding:12px; border-radius:12px; font-weight:600; }
+  .muted { color:var(--mute); font-size:13px; }
+  .out { font-size:28px; font-weight:600; }
+  .route { margin-top:10px; }
+  .path { border:1px solid var(--line); border-radius:10px; padding:9px 11px; margin-top:6px; font-size:13px; display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+  .share { color:var(--acc); font-weight:600; margin-right:6px; }
+  .badge { font-size:11px; padding:2px 7px; border-radius:99px; background:#222831; color:var(--mute); text-decoration:none; }
+  .badge.yuzu { color:#fde047; } .badge.meridian { color:#7dd3fc; } .badge.mosaic { color:#c4b5fd; } .badge.liquidswap { color:#86efac; }
+  .arrow { color:var(--mute); }
+  .tag { font-size:11px; padding:2px 8px; border-radius:99px; margin-left:8px; vertical-align:middle; }
+  .tag.ok { background:#12301d; color:var(--ok); } .tag.warn { background:#33290f; color:var(--warn); }
+  .alt { margin-top:14px; padding-top:12px; border-top:1px dashed var(--line); }
+  .msg { margin-top:10px; font-size:13px; } .msg.err { color:var(--err); } .msg.ok { color:var(--ok); }
+  .banner { background:#1d1a0e; border:1px solid #3d3415; color:#f3dc8a; border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:14px; display:none; }
+  .status { font-size:12px; color:var(--mute); margin-top:14px; line-height:1.7; }
+  .dot { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:5px; background:var(--mute); }
+  .dot.ok { background:var(--ok); } .dot.err { background:var(--err); }
+  .slip { display:flex; gap:6px; align-items:center; margin-top:12px; }
+  .slip button { padding:5px 10px; font-size:13px; border-radius:8px; }
+  .slip button.on { border-color:var(--acc); color:var(--acc); }
+  .slip input { width:70px; padding:5px 8px; font-size:13px; }
+  a { color:var(--acc); }
+  .spin { display:inline-block; width:12px; height:12px; border:2px solid #555; border-top-color:var(--acc); border-radius:50%; animation:sp .8s linear infinite; vertical-align:-1px; margin-right:6px; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  /* modal token */
+  .modal { position:fixed; inset:0; background:#000a; display:none; align-items:flex-start; justify-content:center; padding-top:8vh; z-index:10; }
+  .modal.open { display:flex; }
+  .sheet { width:min(460px,94vw); max-height:76vh; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:14px; }
+  .sheet input { width:100%; margin-bottom:10px; }
+  .list { overflow:auto; }
+  .item { display:flex; justify-content:space-between; align-items:center; padding:9px 10px; border-radius:10px; cursor:pointer; }
+  .item:hover { background:#1b2027; }
+  .item small { color:var(--mute); font-family:ui-monospace,monospace; font-size:11px; }
+</style>
+</head>
+<body>
+<header>
+  <b>MOVE<span>agg</span> <span class="muted" style="color:var(--mute);font-weight:400;font-size:13px">Yuzu · Meridian · Mosaic · Liquidswap</span></b>
+  <button id="connect">Connect wallet</button>
+</header>
+<main>
+  <div class="banner" id="banner"></div>
+
+  <div class="card">
+    <div class="box">
+      <label>You pay</label>
+      <div class="row">
+        <input id="amount" class="amt" placeholder="0.0" inputmode="decimal" value="10" />
+        <button class="tokbtn" id="btnIn">MOVE</button>
+      </div>
+    </div>
+    <div class="flipwrap"><button class="flip" id="flip" title="Switch direction">⇅</button></div>
+    <div class="box">
+      <label>You receive</label>
+      <div class="row">
+        <div class="amt" id="outPreview" style="color:var(--mute)">–</div>
+        <button class="tokbtn" id="btnOut">Select token</button>
+      </div>
+    </div>
+
+    <div class="slip">
+      <span class="muted">Slippage</span>
+      <button data-s="0.1">0.1%</button><button data-s="0.5" class="on">0.5%</button><button data-s="1">1%</button>
+      <input id="slippage" value="0.5" title="custom %" /> <span class="muted">%</span>
+    </div>
+
+    <button class="primary" id="quoteBtn" disabled>Loading pool data…</button>
+    <div id="result"></div>
+    <button class="secondary" id="swap" style="display:none" disabled></button>
+    <div id="msg" class="msg"></div>
+  </div>
+
+  <div class="status" id="status">contacting server…</div>
+</main>
+
+<div class="modal" id="modal">
+  <div class="sheet">
+    <input id="search" placeholder="Search symbol / name, or paste a 0x… address" autocomplete="off" />
+    <div class="list" id="list"></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const MOVE = "0x000000000000000000000000000000000000000000000000000000000000000a";
+const USDCE = "0x83121c9f9b0527d1f056e21a950d6bf3b9e9e2e8353d0e95ccea726713cbea39";
+const EXPLORER = "https://explorer.movementnetwork.xyz";
+// Liquidswap pools have no address of their own (id = pool type); link to the resource account where they are stored
+const LIQUIDSWAP_POOLS = "0x3851f155e7fc5ec98ce9dbcaf04b2cb0521c562463bd128f9d1331b38c497cf3";
+let tokens = [], sel = { in: null, out: null }, picking = null;
+let account = null, wallet = null, lastQuote = null, ctrl = null, ready = false;
+
+const short = (a) => a.slice(0, 6) + "…" + a.slice(-4);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function msg(t, kind = "") { $("msg").className = "msg " + kind; $("msg").innerHTML = t; }
+async function api(path, opts) {
+  const r = await fetch(path, opts); const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText); return j;
+}
+
+// ---------- status & loading ----------
+const bootAt = Date.now();
+async function pollStatus() {
+  try {
+    const s = await api("/api/status");
+    const dexLine = Object.entries(s.dex || {}).map(([k, v]) => `<span class="dot ${v.ok ? "ok" : "err"}"></span>${k} ${v.pools}`).join(" &nbsp; ");
+    const upd = s.lastUpdate ? new Date(s.lastUpdate).toLocaleTimeString() : "–";
+    $("status").innerHTML = `${dexLine || "loading…"}<br>active pools: ${s.activePools} · last update: ${upd}${s.refreshing ? ' · <span class="spin"></span>refreshing' : ""}<br>` +
+      (s.fromSnapshot ? `pool data from cache (${new Date(s.fromSnapshot).toLocaleString()}), updating now · quotes are still on-chain<br>` : "") +
+      `aggregator contract: ${s.aggregator ? "active" : "not deployed (only routes executable without the contract can be sent)"}`;
+    if (!s.lastUpdate) {
+      const sec = Math.round((Date.now() - bootAt) / 1000);
+      banner(`<span class="spin"></span>The server is reading all pools from chain. The first time takes ~5 minutes because the public RPC is rate limited. (${sec}s)`);
+    } else if (!s.tokensReady) {
+      banner(`<span class="spin"></span>Pools are ready, loading the token list…`);
+    } else {
+      banner("");
+      if (!ready) await loadTokens();
+    }
+  } catch (e) { banner("Can't reach the server: " + esc(e.message)); }
+  setTimeout(pollStatus, ready ? 15000 : 3000);
+}
+function banner(h) { $("banner").style.display = h ? "block" : "none"; $("banner").innerHTML = h; }
+
+async function loadTokens() {
+  tokens = await api("/api/tokens");
+  if (!tokens.length) return;
+  ready = true;
+  sel.in ??= tokens.find((t) => t.address === MOVE) || tokens[0];
+  sel.out ??= tokens.find((t) => t.address === USDCE) || tokens[1];
+  renderTokens(); updateBtn();
+}
+function renderTokens() {
+  $("btnIn").innerHTML = sel.in ? esc(sel.in.symbol) + " ▾" : "Select token ▾";
+  $("btnOut").innerHTML = sel.out ? esc(sel.out.symbol) + " ▾" : "Select token ▾";
+}
+
+// ---------- token picker ----------
+function openPicker(side) {
+  if (!ready) return;
+  picking = side; $("search").value = ""; renderList(); $("modal").classList.add("open"); $("search").focus();
+}
+function renderList() {
+  const q = $("search").value.trim().toLowerCase();
+  let rows = tokens.filter((t) => !q || t.symbol.toLowerCase().includes(q) || t.name.toLowerCase().includes(q) || t.address.includes(q.replace(/^0x0*/, "")));
+  let html = rows.slice(0, 200).map((t) => `<div class="item" data-a="${t.address}"><div><b>${esc(t.symbol)}</b> <span class="muted">${esc(t.name)}</span><br><small>${short(t.address)}</small></div><span class="muted">${t.pools} ${t.pools === 1 ? "pool" : "pools"}</span></div>`).join("");
+  if (/^0x[0-9a-f]{1,64}$/.test(q) && !rows.length) html = `<div class="item" data-a="${q}"><div><b>Use this address</b><br><small>${esc(q)}</small></div></div>`;
+  $("list").innerHTML = html || `<div class="muted" style="padding:10px">Not found.</div>`;
+}
+$("search").oninput = renderList;
+$("list").onclick = (e) => {
+  const it = e.target.closest(".item"); if (!it) return;
+  const a = it.dataset.a;
+  sel[picking] = tokens.find((t) => t.address === a) || { address: a, symbol: short(a), name: "", pools: 0 };
+  $("modal").classList.remove("open"); renderTokens(); invalidate();
+};
+$("modal").onclick = (e) => { if (e.target.id === "modal") $("modal").classList.remove("open"); };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("modal").classList.remove("open"); });
+$("btnIn").onclick = () => openPicker("in");
+$("btnOut").onclick = () => openPicker("out");
+$("flip").onclick = () => { [sel.in, sel.out] = [sel.out, sel.in]; renderTokens(); invalidate(); };
+
+// ---------- slippage ----------
+document.querySelectorAll(".slip button").forEach((b) => b.onclick = () => { $("slippage").value = b.dataset.s; markSlip(); invalidate(); });
+$("slippage").oninput = () => { markSlip(); invalidate(); };
+function markSlip() { document.querySelectorAll(".slip button").forEach((b) => b.classList.toggle("on", b.dataset.s === $("slippage").value.trim())); }
+$("amount").oninput = invalidate;
+
+function invalidate() {
+  if (ctrl) { ctrl.abort(); ctrl = null; }
+  lastQuote = null; $("result").innerHTML = ""; $("outPreview").textContent = "–"; msg("");
+  $("swap").style.display = "none"; updateBtn();
+}
+function updateBtn() {
+  const b = $("quoteBtn"), amt = Number($("amount").value);
+  b.disabled = true;
+  if (!ready) b.textContent = "Loading pool data…";
+  else if (!sel.in || !sel.out) b.textContent = "Select token";
+  else if (sel.in.address === sel.out.address) b.textContent = "Select different tokens";
+  else if (!(amt > 0)) b.textContent = "Enter an amount";
+  else { b.disabled = false; b.textContent = "Find best route"; }
+}
+
+// ---------- quote ----------
+function routeHtml(r) {
+  return `<div class="route">` + r.paths.map((p) => `<div class="path">${r.paths.length > 1 ? `<span class="share">${p.share}%</span>` : ""}` +
+    `<b>${esc(p.hops[0].from)}</b>` + p.hops.map((h) => ` <span class="arrow">→</span> <a class="badge ${h.dex}" target="_blank" href="${EXPLORER}/account/${h.dex === "liquidswap" ? LIQUIDSWAP_POOLS : h.pool}?network=mainnet" title="${h.pool}">${esc(h.label)}</a> <span class="arrow">→</span> <b>${esc(h.to)}</b>`).join("") +
+    `</div>`).join("") + `</div>`;
+}
+
+$("quoteBtn").onclick = async () => {
+  invalidate();
+  const bps = Math.round(Number($("slippage").value || "0.5") * 100);
+  const q = new URLSearchParams({ tokenIn: sel.in.address, tokenOut: sel.out.address, amount: $("amount").value.trim(), slippageBps: String(bps) });
+  if (account) q.set("sender", account);
+  const b = $("quoteBtn"); b.disabled = true;
+  const t0 = Date.now();
+  const tick = setInterval(() => { b.innerHTML = `<span class="spin"></span>Finding routes & on-chain quotes… ${Math.round((Date.now() - t0) / 1000)}s`; }, 250);
+  ctrl = new AbortController();
+  try {
+    const r = await api("/api/quote?" + q, { signal: ctrl.signal });
+    lastQuote = r; showQuote(r);
+  } catch (e) {
+    if (e.name !== "AbortError") msg(esc(e.message), "err");
+  } finally { clearInterval(tick); ctrl = null; updateBtn(); if (lastQuote) $("quoteBtn").textContent = "Refresh quote"; }
+};
+
+function showQuote(r) {
+  const out = r.tokenOut.symbol, ex = r.executable, best = r.best;
+  if (!best) { $("result").innerHTML = `<div class="msg">No route for this pair.</div>`; return; }
+  const main = ex ?? best;
+  $("outPreview").textContent = main.amountOutFormatted; $("outPreview").style.color = "var(--text)";
+  const rate = Number(main.amountOutFormatted) / Number(r.amountInFormatted);
+  let h = `<div style="margin-top:16px"><span class="muted">${ex ? "Best route executable now" : "Best route"}</span>` +
+    (ex ? `<span class="tag ok">ready to send</span>` : `<span class="tag warn">needs contract</span>`) +
+    `<div class="out">${esc(main.amountOutFormatted)} ${esc(out)}</div>` +
+    `<div class="muted">1 ${esc(r.tokenIn.symbol)} ≈ ${rate.toPrecision(6)} ${esc(out)} · minimum received ${esc(main.minOutFormatted)} ${esc(out)} · ${(r.ms / 1000).toFixed(1)}s</div>` +
+    routeHtml(main) + `</div>`;
+  if (ex && best.amountOut !== ex.amountOut) {
+    const gain = ((Number(best.amountOut) / Number(ex.amountOut) - 1) * 100).toFixed(2);
+    h += `<div class="alt"><span class="muted">Best route overall (cross-DEX / split)</span><span class="tag warn">needs aggregator contract</span>` +
+      `<div style="font-size:18px;font-weight:600;margin-top:2px">${esc(best.amountOutFormatted)} ${esc(out)} <span class="muted">(+${gain}%)</span></div>` +
+      routeHtml(best) +
+      `<div class="muted" style="margin-top:6px">Can't be sent yet because the aggregator contract is not deployed. Mosaic hops remain local estimates until the contract is active.</div></div>`;
+  }
+  $("result").innerHTML = h;
+
+  const s = $("swap"); s.style.display = "block"; s.disabled = true;
+  if (!ex) s.textContent = "This route needs the aggregator contract";
+  else if (!account) s.textContent = "Connect wallet to swap";
+  else if (!r.payload) { s.textContent = "Can't be executed"; msg(esc(r.payloadError || ""), "err"); }
+  else { s.disabled = false; s.textContent = `Swap ${r.amountInFormatted} ${r.tokenIn.symbol} → ${out}`; }
+}
+
+// ---------- wallet (AIP-62 wallet standard: Nightly, Razor, OKX, …) ----------
+const wallets = [];
+const reg = { register: (...ws) => { for (const w of ws) if (w.features?.["aptos:connect"] && !wallets.includes(w)) wallets.push(w); return () => {}; } };
+window.addEventListener("wallet-standard:register-wallet", (e) => { try { e.detail(reg); } catch {} });
+window.dispatchEvent(new CustomEvent("wallet-standard:app-ready", { detail: reg }));
+
+$("connect").onclick = async () => {
+  if (account) return;
+  if (!wallets.length) { msg("No wallet detected. Install Nightly or Razor Wallet, then reload the page.", "err"); return; }
+  wallet = wallets.length === 1 ? wallets[0] : wallets[Number(prompt("Select a wallet:\n" + wallets.map((w, i) => `${i}: ${w.name}`).join("\n"), "0")) || 0];
+  try {
+    const r = await wallet.features["aptos:connect"].connect();
+    if (r.status && r.status !== "Approved") throw new Error("rejected");
+    account = (r.args ?? r).address.toString();
+    $("connect").textContent = `${wallet.name} · ${short(account)}`;
+    msg("Wallet connected. Click “Refresh quote” to prepare the transaction.", "ok");
+    if (lastQuote) invalidate();
+  } catch (e) { msg("Connection failed: " + esc(e.message), "err"); }
+};
+
+$("swap").onclick = async () => {
+  if (!lastQuote?.payload || !wallet) return;
+  $("swap").disabled = true; msg("Confirm the transaction in your wallet…");
+  try {
+    const feat = wallet.features["aptos:signAndSubmitTransaction"];
+    if (!feat) throw new Error("wallet does not support signAndSubmitTransaction");
+    const r = await feat.signAndSubmitTransaction({ payload: lastQuote.payload });
+    if (r.status && r.status !== "Approved") throw new Error("cancelled");
+    const hash = (r.args ?? r).hash;
+    msg(`Sent: <a target="_blank" href="${EXPLORER}/txn/${hash}?network=mainnet">${short(hash)}</a>`, "ok");
+  } catch (e) { msg("Failed: " + esc(e.message || e), "err"); $("swap").disabled = false; }
+};
+
+pollStatus();
+</script>
+</body>
+</html>

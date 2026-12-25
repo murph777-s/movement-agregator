@@ -1,0 +1,15 @@
+[package]
+name = "MovementAggregator"
+version = "1.0.0"
+upgrade_policy = "compatible"
+
+[addresses]
+aggregator = "_"
+
+[dependencies]
+AptosFramework = { git = "https://github.com/movementlabsxyz/aptos-core.git", rev = "movement", subdir = "aptos-move/framework/aptos-framework" }
+# DEX interfaces (stubs): signatures only, not published.
+# Package names & addresses MUST match the ones on-chain.
+Yuzuswap = { local = "../stubs/yuzuswap" }
+MeridianAmm = { local = "../stubs/meridian" }
+MosaicAMM = { local = "../stubs/mosaic_amm" }

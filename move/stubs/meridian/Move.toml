@@ -1,0 +1,10 @@
+[package]
+name = "MeridianAmm"
+version = "1.0.0"
+upgrade_policy = "compatible"
+
+[addresses]
+meridian = "0xfbdb3da73efcfa742d542f152d65fc6da7b55dee864cd66475213e4be18c9d54"
+
+[dependencies]
+AptosFramework = { git = "https://github.com/movementlabsxyz/aptos-core.git", rev = "movement", subdir = "aptos-move/framework/aptos-framework" }

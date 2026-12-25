@@ -1,0 +1,10 @@
+[package]
+name = "Yuzuswap"
+version = "1.0.0"
+upgrade_policy = "compatible"
+
+[addresses]
+yuzuswap = "0x46566b4a16a1261ab400ab5b9067de84ba152b5eb4016b217187f2a2ca980c5a"
+
+[dependencies]
+AptosFramework = { git = "https://github.com/movementlabsxyz/aptos-core.git", rev = "movement", subdir = "aptos-move/framework/aptos-framework" }
